@@ -31,18 +31,21 @@ func SubscribeToDeposits() {
 
 // this topic was added to cryptobank after this service was archived.
 func SubscribeToMultiDeposits() {
-	err := mqbank.PullMultiDeposits("cryptobank-multi-deposits", func(ctx context.Context, r *mqbank.MultiDeposit) error {
+	err := mqbank.PullMultiDeposits("", func(ctx context.Context, r *mqbank.MultiDeposit) error {
 		for _, deposit := range r.Deposits {
-			// in cryptobank used mongo transactions, all or none
+			// instead of using mongo transactions as in cryptobank,
+			// split and feed each one to the single deposit queue
 			log.Tracef("Received deposit: %v", r)
-			op, err := domain.NewDeposit(domain.Reason(r.Service), deposit.Amount, deposit.UserId, deposit.Description)
+
+			err := mqbank.Deposit(&mqbank.DepositRequest{
+				Chips:       deposit.Amount,
+				Reason:      r.Service,
+				Description: deposit.Description,
+				UserId:      deposit.UserId,
+			})
 			if err != nil {
-				log.Errorf("Failed to init deposit operation %+v: %s", deposit, err)
-				continue
-			}
-			err = services.Deposit(ctx, op)
-			if err != nil {
-				log.Errorf("Failed to save deposit operation %+v: %s", op, err)
+				// todo switch to batch requests if ever return to PubSub to avoid losing deposits
+				log.Errorf("Failed to send deposit operation %+v: %s", deposit, err)
 			}
 		}
 		return nil

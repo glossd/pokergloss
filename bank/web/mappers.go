@@ -21,6 +21,11 @@ func ToOperation(r *mqbank.DepositRequest) (*domain.Operation, error) {
 		reason = string(depositType)
 	}
 
+	// forward compatibility
+	if r.Amount != 0 && r.Chips == 0 {
+		r.Chips = r.Amount
+	}
+
 	switch r.CurrencyType {
 	case mqbank.CurrencyType_COINS:
 		operation, err := domain.NewDepositCoins(domain.Reason(reason), r.Chips, r.UserId, r.Description)
