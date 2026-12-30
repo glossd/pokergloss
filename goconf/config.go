@@ -84,6 +84,7 @@ type Survival struct {
 
 func init() {
 	Init()
+	loadSecretsIntoConfig()
 }
 
 func Init() {
